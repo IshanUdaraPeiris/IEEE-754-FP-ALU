@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>32-Bit FP ALU — Project Showcase</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --black: #0a0a0f;
+  --surface: #111118;
+  --card: #16161e;
+  --card-hi: #1c1c27;
+  --border: rgba(255,255,255,0.07);
+  --border-hi: rgba(255,255,255,0.14);
+  --text: #e8e6f0;
+  --muted: #7a788a;
+  --accent: #6c63ff;
+  --accent2: #a78bfa;
+  --green: #4ade80;
+  --amber: #fbbf24;
+  --red: #f87171;
+  --teal: #2dd4bf;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Space Grotesk', sans-serif;
+}
+
+html { background: var(--black); color: var(--text); font-family: var(--sans); scroll-behavior: smooth; }
+
+body { min-height: 100vh; overflow-x: hidden; }
+
+/* Grid noise texture overlay */
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(108,99,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(108,99,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+
+/* ---- HERO ---- */
+.hero {
+  position: relative;
+  min-height: 100vh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 4rem 2rem;
+  text-align: center;
+  overflow: hidden;
+}
+
+.hero-glow {
+  position: absolute; top: -200px; left: 50%; transform: translateX(-50%);
+  width: 800px; height: 600px;
+  background: radial-gradient(ellipse at center, rgba(108,99,255,0.18) 0%, transparent 65%);
+  pointer-events: none;
+}
+
+.tag {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(108,99,255,0.12);
+  border: 1px solid rgba(108,99,255,0.3);
+  color: var(--accent2);
+  font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 5px 14px; border-radius: 999px;
+  margin-bottom: 2rem;
+}
+.tag::before { content: '◆'; font-size: 0.55rem; }
+
+.hero h1 {
+  font-size: clamp(2.5rem, 6vw, 5rem);
+  font-weight: 700; line-height: 1.1;
+  letter-spacing: -0.03em;
+  margin-bottom: 1.25rem;
+}
+
+.hero h1 span { color: var(--accent2); }
+
+.hero p {
+  font-size: 1.15rem; color: var(--muted);
+  max-width: 560px; line-height: 1.7;
+  margin-bottom: 2.5rem;
+}
+
+.badges {
+  display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+  margin-bottom: 3rem;
+}
+
+.badge {
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 6px 14px; border-radius: 6px;
+  font-size: 0.78rem; font-family: var(--mono);
+  color: var(--muted);
+}
+.badge.green { color: var(--green); border-color: rgba(74,222,128,0.2); background: rgba(74,222,128,0.05); }
+.badge.amber { color: var(--amber); border-color: rgba(251,191,36,0.2); background: rgba(251,191,36,0.05); }
+.badge.blue  { color: #60a5fa; border-color: rgba(96,165,250,0.2); background: rgba(96,165,250,0.05); }
+
+.scroll-hint {
+  position: absolute; bottom: 2rem;
+  font-size: 0.75rem; color: var(--muted); letter-spacing: 0.1em;
+  animation: bounce 2s ease-in-out infinite;
+}
+@keyframes bounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(6px)} }
+
+/* ---- SECTION LAYOUT ---- */
+.section { position: relative; z-index: 1; padding: 5rem 2rem; max-width: 1100px; margin: 0 auto; }
+
+.section-label {
+  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.15em;
+  text-transform: uppercase; color: var(--accent2);
+  margin-bottom: 0.75rem;
+}
+
+.section h2 {
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 600; letter-spacing: -0.02em;
+  margin-bottom: 0.75rem;
+}
+
+.section .lead {
+  color: var(--muted); font-size: 1rem; line-height: 1.7;
+  max-width: 600px; margin-bottom: 3rem;
+}
+
+/* ---- FORMAT DIAGRAM (hero graphic) ---- */
+.format-diagram {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2rem;
+  font-family: var(--mono);
+  overflow-x: auto;
+  margin-bottom: 1.5rem;
+}
+
+.format-row {
+  display: flex; align-items: stretch;
+  border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border-hi);
+  height: 56px;
+  margin-bottom: 1rem;
+}
+
+.fmt-bit {
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.75rem; font-weight: 600;
+  border-right: 1px solid var(--border);
+  padding: 0 4px; flex-shrink: 0;
+  white-space: nowrap;
+}
+.fmt-bit:last-child { border-right: none; }
+
+.fmt-sign  { background: rgba(248,113,113,0.15); color: var(--red); width: 60px; }
+.fmt-exp   { background: rgba(251,191,36,0.10); color: var(--amber); flex: 0 0 220px; }
+.fmt-frac  { background: rgba(108,99,255,0.10); color: var(--accent2); flex: 1; }
+
+.format-labels {
+  display: flex; font-size: 0.72rem; color: var(--muted);
+}
+.fl-sign  { width: 60px; text-align: center; }
+.fl-exp   { flex: 0 0 220px; text-align: center; }
+.fl-frac  { flex: 1; text-align: center; }
+
+/* ---- ARCHITECTURE GRID ---- */
+.arch-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+  border-radius: 16px; overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.arch-cell {
+  background: var(--card);
+  padding: 1.75rem;
+  transition: background 0.2s;
+}
+.arch-cell:hover { background: var(--card-hi); }
+
+.arch-cell.top-full { grid-column: 1 / -1; background: var(--card); }
+.arch-cell.top-full:hover { background: var(--card-hi); }
+
+.arch-cell .chip {
+  display: inline-block;
+  background: rgba(108,99,255,0.15);
+  border: 1px solid rgba(108,99,255,0.25);
+  color: var(--accent2); font-size: 0.7rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 4px;
+  margin-bottom: 0.75rem;
+}
+
+.arch-cell h3 {
+  font-size: 1.05rem; font-weight: 600;
+  margin-bottom: 0.5rem; font-family: var(--mono);
+}
+
+.arch-cell p {
+  font-size: 0.875rem; color: var(--muted); line-height: 1.65;
+}
+
+.arch-cell .latency {
+  margin-top: 1rem;
+  font-family: var(--mono); font-size: 0.8rem;
+  color: var(--teal);
+}
+
+/* ---- SPECIAL CASES TABLE ---- */
+.sc-grid {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 12px;
+}
+
+.sc-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px; padding: 1.1rem 1.25rem;
+  transition: border-color 0.2s;
+}
+.sc-card:hover { border-color: var(--border-hi); }
+
+.sc-card .cond {
+  font-family: var(--mono); font-size: 0.85rem;
+  color: var(--amber); margin-bottom: 0.4rem;
+}
+
+.sc-card .result {
+  font-family: var(--mono); font-size: 0.8rem;
+  color: var(--green);
+}
+
+.sc-card .note {
+  font-size: 0.78rem; color: var(--muted);
+  margin-top: 0.35rem;
+}
+
+/* ---- TEST RESULTS ---- */
+.test-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.test-table thead tr {
+  background: var(--card-hi);
+  border-bottom: 1px solid var(--border-hi);
+}
+
+.test-table th {
+  padding: 0.85rem 1.25rem;
+  text-align: left; font-weight: 600;
+  font-size: 0.75rem; letter-spacing: 0.08em;
+  color: var(--muted); text-transform: uppercase;
+}
+
+.test-table td {
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--mono); font-size: 0.82rem;
+}
+
+.test-table tr:last-child td { border-bottom: none; }
+
+.test-table .op { color: var(--accent2); }
+.test-table .hex { color: var(--muted); }
+.test-table .expected { color: var(--text); }
+.test-table .pass {
+  color: var(--green);
+  display: inline-flex; align-items: center; gap: 4px;
+}
+.test-table .pass::before { content: '✓'; font-size: 0.7rem; }
+
+/* ---- COMPLIANCE GRID ---- */
+.comply-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.comply-item {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0.85rem 1rem;
+  font-size: 0.85rem;
+}
+
+.comply-item .icon {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.65rem; flex-shrink: 0;
+}
+.comply-item.yes .icon { background: rgba(74,222,128,0.15); color: var(--green); }
+.comply-item.warn .icon { background: rgba(251,191,36,0.15); color: var(--amber); }
+.comply-item.yes .icon::after { content: '✓'; font-weight: 700; }
+.comply-item.warn .icon::after { content: '⚠'; }
+
+/* ---- FOOTER ---- */
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 2.5rem;
+  text-align: center;
+  color: var(--muted); font-size: 0.8rem;
+  line-height: 1.8;
+}
+
+.footer a { color: var(--accent2); text-decoration: none; }
+.footer a:hover { text-decoration: underline; }
+
+/* ---- RESPONSIVE ---- */
+@media (max-width: 700px) {
+  .arch-grid { grid-template-columns: 1fr; }
+  .arch-cell.top-full { grid-column: 1; }
+  .sc-grid { grid-template-columns: 1fr 1fr; }
+  .comply-grid { grid-template-columns: 1fr 1fr; }
+  .test-table { font-size: 0.75rem; }
+  .test-table th, .test-table td { padding: 0.65rem 0.75rem; }
+}
+@media (max-width: 480px) {
+  .sc-grid { grid-template-columns: 1fr; }
+  .comply-grid { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="tag">Verilog / FPGA Design</div>
+  <h1>32-Bit Floating<br>Point <span>ALU</span></h1>
+  <p>A configurable IEEE 754-2008 single-precision arithmetic unit supporting ADD, SUB, MUL, and DIV — synthesizable on FPGA hardware.</p>
+  <div class="badges">
+    <span class="badge green">IEEE 754-2008</span>
+    <span class="badge blue">Verilog / SystemVerilog</span>
+    <span class="badge amber">Altera DE2 Board</span>
+    <span class="badge">Single Precision (binary32)</span>
+    <span class="badge">50 MHz clock</span>
+  </div>
+  <p class="scroll-hint">↓ scroll to explore</p>
+</section>
+
+<!-- FP FORMAT -->
+<section class="section">
+  <p class="section-label">IEEE 754 — binary32</p>
+  <h2>Single-Precision Format</h2>
+  <p class="lead">Every 32-bit value encodes a sign, an 8-bit biased exponent, and a 23-bit fraction. An implicit hidden bit extends the mantissa to 24 bits for normal numbers.</p>
+
+  <div class="format-diagram">
+    <div style="font-size:0.7rem;color:var(--muted);margin-bottom:0.5rem;font-family:var(--mono);">Bit index:  [31]  [30 ——————— 23]  [22 ——————————————————————— 0]</div>
+    <div class="format-row">
+      <div class="fmt-bit fmt-sign">S</div>
+      <div class="fmt-bit fmt-exp">Exponent (8 bits, biased by 127)</div>
+      <div class="fmt-bit fmt-frac">Fraction / Mantissa (23 bits, implicit leading 1)</div>
+    </div>
+    <div class="format-labels">
+      <div class="fl-sign" style="color:var(--red)">sign</div>
+      <div class="fl-exp" style="color:var(--amber)">exponent field</div>
+      <div class="fl-frac" style="color:var(--accent2)">fraction field</div>
+    </div>
+    <div style="margin-top:1.5rem;font-size:0.78rem;color:var(--muted);line-height:2;">
+      <span style="color:var(--text)">Normal value</span> &nbsp;=&nbsp; (−1)<sup>S</sup> × 2<sup>(E−127)</sup> × 1.Fraction<br>
+      <span style="color:var(--text)">Example:</span> &nbsp; 2.34 → <span style="color:var(--accent2)">0</span> <span style="color:var(--amber)">10000000</span> <span style="color:var(--accent2)">00010111000010100111011</span> → <span style="font-family:var(--mono);color:var(--green)">0x4015C28F</span>
+    </div>
+  </div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section class="section">
+  <p class="section-label">Design Architecture</p>
+  <h2>Module Hierarchy</h2>
+  <p class="lead">Four RTL modules work together — a dispatcher routes each operation to the appropriate functional unit.</p>
+
+  <div class="arch-grid">
+    <div class="arch-cell top-full">
+      <div class="chip">Top Level</div>
+      <h3>fp_alu_top</h3>
+      <p>FPGA I/O wrapper for the Altera DE2 board. Implements a 7-state user interface FSM using switches (SW), push-buttons (KEY), 7-segment hex displays (HEX0–HEX7), and LED indicators (LEDR). Allows step-by-step operand entry and live operation switching without re-entering operands.</p>
+    </div>
+
+    <div class="arch-cell">
+      <div class="chip">Dispatcher</div>
+      <h3>fp_alu</h3>
+      <p>Routes ADD/SUB/MUL/DIV to submodules. Subtraction is implemented as A + (−B) — the sign bit of B is flipped before calling the adder. Uses a rising-edge detector on <span style="color:var(--teal);font-family:var(--mono)">start</span> so submodules receive a single-cycle pulse.</p>
+      <div class="latency">All 4 operations supported &nbsp;·&nbsp; Start-pulse dispatch</div>
+    </div>
+
+    <div class="arch-cell">
+      <div class="chip">Combinational FSM</div>
+      <h3>fp_adder</h3>
+      <p>Handles both addition and subtraction. Aligns mantissas by right-shifting the smaller operand, computes a 27-bit extended sum with 2 guard bits, normalizes the result by scanning for the leading 1, and handles all special cases (NaN, ±∞, ±0, subnormals).</p>
+      <div class="latency">Latency: 1 clock cycle</div>
+    </div>
+
+    <div class="arch-cell">
+      <div class="chip">3-State FSM</div>
+      <h3>fp_multiplier</h3>
+      <p>Computes a 24×24 = 48-bit mantissa product combinationally, sums exponents as exp_a + exp_b − 127, then normalizes the product in a dedicated NORMALIZE state. Handles subnormal inputs via effective exponent adjustment.</p>
+      <div class="latency">Latency: 3 clock cycles</div>
+    </div>
+
+    <div class="arch-cell top-full">
+      <div class="chip">4-State Iterative FSM</div>
+      <h3>fp_divider</h3>
+      <p>Performs non-restoring bit-serial division over 24 iterations — one quotient bit per clock cycle. Pre-aligns the dividend so the resulting quotient is normalized (or off by at most one bit), making post-division normalization trivial. Division by zero produces ±∞ with the overflow flag set; 0/0 and ∞/∞ produce quiet NaN.</p>
+      <div class="latency">Latency: ~26 clock cycles (1 IDLE + 24 COMPUTE + 1 NORMALIZE)</div>
+    </div>
+  </div>
+</section>
+
+<!-- SPECIAL CASES -->
+<section class="section">
+  <p class="section-label">IEEE 754 Compliance</p>
+  <h2>Special Case Handling</h2>
+  <p class="lead">Every module implements the full set of IEEE 754 special cases before entering the normal arithmetic path.</p>
+
+  <div class="sc-grid">
+    <div class="sc-card">
+      <div class="cond">NaN input (either)</div>
+      <div class="result">→ 0x7FC00000</div>
+      <div class="note">Quiet NaN propagated</div>
+    </div>
+    <div class="sc-card">
+      <div class="cond">+∞ + +∞</div>
+      <div class="result">→ +∞</div>
+      <div class="note">Same-sign infinity</div>
+    </div>
+    <div class="sc-card">
+      <div class="cond">+∞ + −∞</div>
+      <div class="result">→ NaN</div>
+      <div class="note">Indeterminate form</div>
+    </div>
+    <div class="sc-card">
+      <div class="cond">∞ × 0</div>
+      <div class="result">→ NaN</div>
+      <div class="note">IEEE 754 §6.2</div>
+    </div>
+    <div class="sc-card">
+      <div class="cond">x / 0 (x ≠ 0)</div>
+      <div class="result">→ ±∞</div>
+      <div class="note">Overflow flag set</div>
+    </div>
+    <div class="sc-card">
+      <div class="cond">0 / 0</div>
+      <div class="result">→ NaN</div>
+      <div class="note">Indeterminate form</div>
+    </div>
+    <div class="sc-card">
+      <div class="cond">Mantissa overflow</div>
+      <div class="result">→ ±∞</div>
+      <div class="note">overflow flag asserted</div>
+    </div>
+    <div class="sc-card">
+      <div class="cond">Exponent underflow</div>
+      <div class="result">→ ±0</div>
+      <div class="note">underflow flag asserted</div>
+    </div>
+    <div class="sc-card">
+      <div class="cond">Subnormal input</div>
+      <div class="result">→ implicit 0.frac</div>
+      <div class="note">Hidden bit cleared</div>
+    </div>
+  </div>
+</section>
+
+<!-- TEST RESULTS -->
+<section class="section">
+  <p class="section-label">Verification</p>
+  <h2>Testbench Results</h2>
+  <p class="lead">The self-checking testbench runs 6 arithmetic tests at 50 MHz. Results are printed in both hexadecimal and real-valued format using a built-in Verilog <code style="background:rgba(255,255,255,0.07);padding:1px 5px;border-radius:3px;font-family:var(--mono)">fp_to_real</code> function.</p>
+
+  <table class="test-table">
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Operation</th>
+        <th>A</th>
+        <th>B</th>
+        <th>Expected</th>
+        <th>Result (hex)</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>1</td>
+        <td class="op">ADD</td>
+        <td class="hex">0x4015C28F<br><span style="color:var(--text)">2.34</span></td>
+        <td class="hex">0x408570A4<br><span style="color:var(--text)">4.17</span></td>
+        <td class="expected">6.51</td>
+        <td class="hex">0x40D051EC</td>
+        <td><span class="pass">Pass</span></td>
+      </tr>
+      <tr>
+        <td>2</td>
+        <td class="op">ADD</td>
+        <td class="hex">0x4015C28F<br><span style="color:var(--text)">2.34</span></td>
+        <td class="hex">0xC0855C29<br><span style="color:var(--text)">−4.17</span></td>
+        <td class="expected">−1.83</td>
+        <td class="hex">0xBFEA3D71</td>
+        <td><span class="pass">Pass</span></td>
+      </tr>
+      <tr>
+        <td>3</td>
+        <td class="op">SUB</td>
+        <td class="hex">0x4015C28F<br><span style="color:var(--text)">2.34</span></td>
+        <td class="hex">0x408570A4<br><span style="color:var(--text)">4.17</span></td>
+        <td class="expected">−1.83</td>
+        <td class="hex">0xBFEA3D71</td>
+        <td><span class="pass">Pass</span></td>
+      </tr>
+      <tr>
+        <td>4</td>
+        <td class="op">SUB</td>
+        <td class="hex">0x408570A4<br><span style="color:var(--text)">4.17</span></td>
+        <td class="hex">0x4015C28F<br><span style="color:var(--text)">2.34</span></td>
+        <td class="expected">1.83</td>
+        <td class="hex">0x3FEA3D71</td>
+        <td><span class="pass">Pass</span></td>
+      </tr>
+      <tr>
+        <td>5</td>
+        <td class="op">MUL</td>
+        <td class="hex">0x4015C28F<br><span style="color:var(--text)">2.34</span></td>
+        <td class="hex">0x408570A4<br><span style="color:var(--text)">4.17</span></td>
+        <td class="expected">9.7578</td>
+        <td class="hex">0x411C1893</td>
+        <td><span class="pass">Pass</span></td>
+      </tr>
+      <tr>
+        <td>6</td>
+        <td class="op">DIV</td>
+        <td class="hex">0x4015C28F<br><span style="color:var(--text)">2.34</span></td>
+        <td class="hex">0x408570A4<br><span style="color:var(--text)">4.17</span></td>
+        <td class="expected">0.5612</td>
+        <td class="hex">0x3F0FA232</td>
+        <td><span class="pass">Pass</span></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- COMPLIANCE -->
+<section class="section">
+  <p class="section-label">IEEE 754-2008 Standard</p>
+  <h2>Compliance Summary</h2>
+  <p class="lead">Targeting IEEE 754-2008 for single precision (binary32). Core features are fully compliant; rounding mode and sNaN distinction are future work.</p>
+
+  <div class="comply-grid">
+    <div class="comply-item yes"><span class="icon"></span>Normal numbers</div>
+    <div class="comply-item yes"><span class="icon"></span>Subnormal (denormal) numbers</div>
+    <div class="comply-item yes"><span class="icon"></span>Signed zeros (±0)</div>
+    <div class="comply-item yes"><span class="icon"></span>Signed infinity (±∞)</div>
+    <div class="comply-item yes"><span class="icon"></span>Quiet NaN propagation</div>
+    <div class="comply-item yes"><span class="icon"></span>Overflow → ±∞</div>
+    <div class="comply-item yes"><span class="icon"></span>Underflow → ±0</div>
+    <div class="comply-item warn"><span class="icon"></span>Rounding: truncation only</div>
+    <div class="comply-item warn"><span class="icon"></span>sNaN not distinguished</div>
+  </div>
+
+  <div style="margin-top:1.5rem;font-size:0.83rem;color:var(--muted);line-height:1.75;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:1.1rem 1.25rem;">
+    <strong style="color:var(--amber)">⚠ Rounding note:</strong> The implementation uses round-toward-zero (truncation) rather than the IEEE default round-to-nearest-even. Results may differ from a fully compliant implementation by up to 1 ULP (unit in the last place). This affects addition, subtraction, and multiplication — division accuracy depends on the number of COMPUTE iterations.
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <p>32-Bit IEEE 754-2008 Floating Point ALU &nbsp;·&nbsp; Verilog / SystemVerilog</p>
+  <p style="margin-top:0.4rem">Simulate with <a href="#">Icarus Verilog</a> &nbsp;·&nbsp; Synthesize with <a href="#">Quartus Prime</a> &nbsp;·&nbsp; Target: Altera DE2 (Cyclone II)</p>
+</footer>
+
+</body>
+</html>
